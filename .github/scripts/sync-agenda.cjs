@@ -31,8 +31,10 @@ function convert(source, now = new Date()) {
       if (!title || /\[nao-site\]/i.test(title + text(data.description))) continue;
       const timeZone = instance.isFullDay ? (instance.start.tz || event.start.tz || Intl.DateTimeFormat().resolvedOptions().timeZone) : zone;
       const start = day(instance.start, timeZone);
-      const end = instance.end ? day(new Date(instance.end.getTime() - 1), timeZone) : start;
+      let end = instance.end ? day(new Date(instance.end.getTime() - 1), timeZone) : start;
       if (end < day(now, zone)) continue;
+      // Show com horário que termina de madrugada (menos de 24h) fica só no dia em que começa.
+      if (!instance.isFullDay && instance.end && instance.end - instance.start < 86400000) end = start;
       const location = text(data.location).trim();
       events.push({
         id: String(data.uid) + ':' + instance.start.toISOString(),

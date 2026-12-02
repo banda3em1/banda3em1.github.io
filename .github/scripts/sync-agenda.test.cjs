@@ -18,6 +18,12 @@ test('preserva dia inteiro e fim exclusivo, converte horário e endereço', () =
   assert.equal(data[1].endereco,'Rua A, 10');
   assert.match(data[1].linkMapa,/Rua%20A%2C%2010/);
 });
+test('show que vira a madrugada fica só no dia em que começa', () => {
+  // 23/01 23:00 a 24/01 02:00 em São Paulo
+  const [show] = convert(calendar(event('late','DTSTART:20261024T020000Z\r\nDTEND:20261024T050000Z\r\nSUMMARY:Gelaguela')),now).eventos;
+  assert.equal(show.data,'2026-10-23');
+  assert.equal(show.dataFim,'');
+});
 test('recorrências respeitam exclusões e cancelamentos', () => {
   const source=calendar([
     event('repeat','DTSTART;VALUE=DATE:20261003\r\nDTEND;VALUE=DATE:20261004\r\nRRULE:FREQ=WEEKLY;COUNT=3\r\nEXDATE;VALUE=DATE:20261010\r\nSUMMARY:Semanal'),
