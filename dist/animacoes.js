@@ -228,20 +228,38 @@
     });
   }
 
+  // Efeitos que seguem o mouse: lê o tamanho do elemento ao entrar nele e
+  // atualiza no máximo uma vez por quadro (evita recalcular a página a cada evento).
+  function seguir(el, aplicarPos, sair) {
+    let r = null, ex = 0, ey = 0, pend = false, dentro = false;
+    const quadro = () => {
+      pend = false;
+      if (!dentro) return;
+      if (!r) r = el.getBoundingClientRect();
+      aplicarPos(ex, ey, r);
+    };
+    el.addEventListener("pointerenter", () => { dentro = true; r = null; });
+    el.addEventListener("pointermove", (e) => {
+      dentro = true;
+      ex = e.clientX; ey = e.clientY;
+      if (!pend) { pend = true; requestAnimationFrame(quadro); }
+    }, { passive: true });
+    el.addEventListener("pointerleave", () => { dentro = false; r = null; sair(); });
+    addEventListener("scroll", () => { r = null; }, { passive: true });
+  }
+
   function tilt() {
     if (!mouse) return;
     $$(".hero-photo .frame-neon, #sobre .frame-neon, .member-photo").forEach((el) => {
       if (el.dataset.v3tilt) return;
       el.dataset.v3tilt = "1";
       el.classList.add("v3-tilt");
-      el.addEventListener("pointermove", (e) => {
-        const r = el.getBoundingClientRect();
-        const x = (e.clientX - r.left) / r.width - 0.5;
-        const y = (e.clientY - r.top) / r.height - 0.5;
+      seguir(el, (cx, cy, r) => {
+        const x = (cx - r.left) / r.width - 0.5;
+        const y = (cy - r.top) / r.height - 0.5;
         el.style.setProperty("--ry", (x * 10).toFixed(2) + "deg");
         el.style.setProperty("--rx", (y * -10).toFixed(2) + "deg");
-      });
-      el.addEventListener("pointerleave", () => {
+      }, () => {
         el.style.setProperty("--ry", "0deg");
         el.style.setProperty("--rx", "0deg");
       });
@@ -251,36 +269,55 @@
   /* ---------- Cursor, botões magnéticos e luz nos cartões ---------- */
   function cursor() {
     if (!mouse) return;
-    const el = document.createElement("div");
-    el.id = "v3-cursor";
-    el.setAttribute("aria-hidden", "true");
-    document.body.appendChild(el);
-    // ponto de clique de cada cursor (no tamanho de 30px)
-    const ponta = { normal: [6.6, 4.7], link: [12.2, 6.6], text: [15, 15] };
-    let tipo = "normal", x = -100, y = -100, pendente = false;
-    const mover = () => {
-      pendente = false;
-      const [hx, hy] = ponta[tipo];
-      el.style.transform = `translate3d(${x - hx}px,${y - hy}px,0)`;
+    // 20 quadros por tipo (3 s por volta). Ponto de clique de cada um, em px.
+    const QUADROS = 20, PASSO = 150;
+    const ponta = { normal: "7 5", link: "12 7", text: "15 15" };
+    const SEL_TEXTO = "input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]), textarea";
+    const SEL_LINK = "a, button, [role='button'], summary, label, input[type=checkbox], input[type=radio]";
+    const nitido = CSS.supports("cursor", 'image-set(url("a.png") 1x) 1 1, auto');
+    const valor = (t, k) => {
+      const f = "assets/cursor/" + t + "-" + String(k).padStart(2, "0");
+      const img = nitido ? `image-set(url("${f}.png") 1x, url("${f}@2x.png") 2x)` : `url("${f}.png")`;
+      return `${img} ${ponta[t]}, auto`;
     };
-    addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "mouse") return;
-      x = e.clientX;
-      y = e.clientY;
-      html.classList.add("v3-cursor-on");
-      const t = e.target;
-      html.classList.toggle("v3-cursor-hidden", !!(t.closest && t.closest("select, iframe")));
-      let novo = "normal";
-      if (t.closest && t.closest("input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]), textarea")) novo = "text";
-      else if (t.closest && t.closest("a, button, [role='button'], summary, label, input[type=checkbox], input[type=radio]")) novo = "link";
-      if (novo !== tipo) {
-        tipo = novo;
-        el.classList.toggle("is-link", tipo === "link");
-        el.classList.toggle("is-text", tipo === "text");
+    // Carrega os quadros antes de usar, para o cursor não piscar
+    const prontos = { normal: 0, link: 0, text: 0 };
+    const doisX = devicePixelRatio > 1 && nitido;
+    Object.keys(prontos).forEach((t) => {
+      for (let k = 0; k < QUADROS; k++) {
+        const im = new Image();
+        im.onload = () => { prontos[t]++; };
+        im.src = "assets/cursor/" + t + "-" + String(k).padStart(2, "0") + (doisX ? "@2x" : "") + ".png";
       }
-      if (!pendente) { pendente = true; requestAnimationFrame(mover); }
+    });
+
+    let tipo = "normal", quadro = 0, timer = 0;
+    const aplicar = () => {
+      const k = prontos[tipo] >= QUADROS ? quadro : 0;
+      html.style.cursor = valor(tipo, k);
+    };
+    const passo = () => { quadro = (quadro + 1) % QUADROS; aplicar(); };
+    const ligar = () => {
+      if (timer) return;
+      html.classList.add("v3-cursor-on");
+      aplicar();
+      timer = setInterval(passo, PASSO);
+    };
+    const desligar = () => { clearInterval(timer); timer = 0; };
+
+    // O tipo só muda quando o mouse entra em outro elemento (pointerover);
+    // nada roda enquanto o mouse se move.
+    addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse") return;
+      ligar();
+      const t = e.target;
+      if (!t.closest) return;
+      const novo = t.closest(SEL_TEXTO) ? "text" : t.closest(SEL_LINK) ? "link" : "normal";
+      if (novo !== tipo) { tipo = novo; aplicar(); }
     }, { passive: true });
-    document.addEventListener("mouseleave", () => html.classList.remove("v3-cursor-on"));
+    document.addEventListener("mouseleave", desligar);
+    addEventListener("pointermove", (e) => { if (!timer && e.pointerType === "mouse") ligar(); }, { passive: true });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) desligar(); });
   }
 
   function magnetic() {
@@ -289,29 +326,42 @@
       if (b.dataset.v3mag) return;
       b.dataset.v3mag = "1";
       b.classList.add("v3-magnetic");
-      b.addEventListener("pointermove", (e) => {
-        const r = b.getBoundingClientRect();
-        b.style.setProperty("--mx", ((e.clientX - r.left - r.width / 2) * 0.25).toFixed(1) + "px");
-        b.style.setProperty("--my", ((e.clientY - r.top - r.height / 2) * 0.35).toFixed(1) + "px");
-      });
-      b.addEventListener("pointerleave", () => {
+      seguir(b, (cx, cy, r) => {
+        b.style.setProperty("--mx", ((cx - r.left - r.width / 2) * 0.25).toFixed(1) + "px");
+        b.style.setProperty("--my", ((cy - r.top - r.height / 2) * 0.35).toFixed(1) + "px");
+      }, () => {
         b.style.setProperty("--mx", "0px");
         b.style.setProperty("--my", "0px");
       });
     });
   }
 
+  // Luz nos cartões: acende ao entrar no cartão, apaga ao sair,
+  // e move a luz no máximo uma vez por quadro.
   function spotlight() {
     if (!mouse) return;
-    document.addEventListener("pointermove", (e) => {
-      const card = e.target.closest && e.target.closest(".card-neon");
-      $$(".card-neon.v3-lit").forEach((c) => c !== card && c.classList.remove("v3-lit"));
+    let card = null, r = null, ex = 0, ey = 0, pend = false;
+    const quadro = () => {
+      pend = false;
       if (!card) return;
-      const r = card.getBoundingClientRect();
-      card.style.setProperty("--sx", e.clientX - r.left + "px");
-      card.style.setProperty("--sy", e.clientY - r.top + "px");
-      card.classList.add("v3-lit");
+      if (!r) r = card.getBoundingClientRect();
+      card.style.setProperty("--sx", ex - r.left + "px");
+      card.style.setProperty("--sy", ey - r.top + "px");
+    };
+    document.addEventListener("pointerover", (e) => {
+      const novo = (e.target.closest && e.target.closest(".card-neon")) || null;
+      if (novo === card) return;
+      if (card) card.classList.remove("v3-lit");
+      card = novo; r = null;
+      if (card) card.classList.add("v3-lit");
     }, { passive: true });
+    document.addEventListener("pointermove", (e) => {
+      if (!card) return;
+      ex = e.clientX; ey = e.clientY;
+      if (!pend) { pend = true; requestAnimationFrame(quadro); }
+    }, { passive: true });
+    addEventListener("scroll", () => { r = null; }, { passive: true });
+    document.addEventListener("mouseleave", () => { if (card) card.classList.remove("v3-lit"); card = null; });
   }
 
   /* ---------- Faixa de estilos acelera com a rolagem ---------- */

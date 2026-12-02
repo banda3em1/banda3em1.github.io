@@ -106,28 +106,12 @@ html.v3-loading body { overflow: hidden; }
   box-shadow: 0 0 12px rgba(0, 166, 255, .7);
 }
 
-/* ---------- Cursor neon animado (só mouse) ---------- */
-.v3-cursor-on, .v3-cursor-on * { cursor: none !important; }
-.v3-cursor-on select, .v3-cursor-on select * { cursor: auto !important; }
-#v3-cursor {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 10000;
-  width: 30px;
-  height: 30px;
-  pointer-events: none;
-  opacity: 0;
-  background: url("assets/cursor-normal.webp") 0 0 / 1800px 30px no-repeat;
-  animation: v3-cursor-anim 3s steps(60) infinite;
-  transition: opacity .2s ease;
-  will-change: transform;
-}
-#v3-cursor.is-link { background-image: url("assets/cursor-link.webp"); }
-#v3-cursor.is-text { background-image: url("assets/cursor-text.webp"); }
-.v3-cursor-on #v3-cursor { opacity: 1; }
-.v3-cursor-hidden #v3-cursor { opacity: 0; }
-@keyframes v3-cursor-anim { to { background-position: -1800px 0; } }
+/* ---------- Cursor neon animado (só mouse) ----------
+ * É o cursor do próprio sistema (desenhado pelo Windows/Mac), por isso segue o
+ * mouse 1:1, sem atraso. O JS só troca a imagem no <html> para animar as cores;
+ * os outros elementos herdam. */
+.v3-cursor-on * { cursor: inherit !important; }
+.v3-cursor-on select, .v3-cursor-on select *, .v3-cursor-on iframe { cursor: auto !important; }
 
 /* ---------- Botões magnéticos ---------- */
 .v3-magnetic { translate: var(--mx, 0) var(--my, 0); transition: translate .5s var(--v3-ease), transform .3s, box-shadow .3s, background-position .6s, background-color .3s, border-color .3s, color .3s; }
@@ -283,7 +267,7 @@ a[aria-label^="Conversar com a"][class*="fixed"]:hover > span:first-child { tran
 
 /* ---------- Menos movimento: volta ao comportamento da V1 ---------- */
 @media (prefers-reduced-motion: reduce) {
-  #v3-loader, #v3-cursor { display: none !important; }
+  #v3-loader { display: none !important; }
   .v3-word > span, .v3-char, .v3-split-hl, .v3-curtain, .v3-curtain img { transform: none !important; clip-path: none !important; opacity: 1 !important; filter: none !important; scale: 1 !important; animation: none !important; }
   .v3-scrub .v3-l { color: inherit !important; }
   .v3-tilt, .v3-par, .v3-magnetic { transform: none !important; translate: none !important; }
