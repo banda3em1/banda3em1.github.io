@@ -4719,7 +4719,7 @@
         jsx(SectionHeading,{id:"agenda-titulo",eyebrow:AGENDA_TEXTOS.selo,title:AGENDA_TEXTOS.titulo,highlight:AGENDA_TEXTOS.destaque,subtitle:AGENDA_TEXTOS.subtitulo}),
         jsxs("div",{className:"mx-auto mt-14 max-w-5xl",children:[
           falha && jsx("p",{className:"agenda-status",role:"status",children:"Exibindo a última agenda disponível. Confirme as datas com a banda."}),
-          shows.length ? jsx("ul",{id:"lista-agenda",className:"space-y-4",children:(expandida?shows:shows.slice(0,3)).map((show,i)=>jsx(ShowCard,{show,index:i},show.id||show.data+show.evento+i))}) : jsx(AgendaVazia,{}),
+          shows.length ? jsx("ul",{id:"lista-agenda",className:"space-y-4",children:(expandida?shows:shows.slice(0,3)).map((show,i)=>jsx(ShowCard,{show,index:i,proximo:show===shows.find(s=>!s.particular)},show.id||show.data+show.evento+i))}) : jsx(AgendaVazia,{}),
           shows.length>3 && jsx("div",{className:"more-control",children:jsx("button",{type:"button",className:"btn btn-outline btn-sm","aria-expanded":expandida,"aria-controls":"lista-agenda",onClick:()=>setExpandida(!expandida),children:expandida?"Ver menos datas":"Ver mais datas"})}),
           jsxs(Reveal,{className:"mt-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/5 bg-white/[0.02] p-6 text-center sm:flex-row sm:text-left",children:[
             jsx("p",{className:"font-display text-2xl uppercase tracking-wide text-white",children:AGENDA_TEXTOS.chamada}),
@@ -4729,11 +4729,16 @@
       ]})
     ]});
   }
-  function ShowCard({ show, index }) {
+  function ShowCard({ show, index, proximo }) {
     const { date } = show;
-    const proximo = index === 0;
+    // Compromisso de integrante (agenda NÃO MARCAR SHOW): só a data, sem detalhes.
+    const particular = show.particular === true;
+    const fim = particular && parseLocalDate(show.dataFim);
+    const textoLocal = particular
+      ? "Compromisso particular · data indisponível" + (fim ? " até " + String(fim.getDate()).padStart(2,"0") + "/" + String(fim.getMonth()+1).padStart(2,"0") : "")
+      : [show.local,show.cidade].filter(Boolean).join(" — ") || "Local a confirmar";
     const temLocal = isUrl(show.linkMapa) || isFilled(show.endereco);
-    return /* @__PURE__ */ jsx(Reveal, { as: "li", delay: Math.min(index, 6) * 80, children: /* @__PURE__ */ jsxs("article", { className: "show-card card-neon card-hover flex flex-col gap-5 p-5 sm:p-6 md:flex-row md:items-center md:gap-7", children: [
+    return /* @__PURE__ */ jsx(Reveal, { as: "li", delay: Math.min(index, 6) * 80, children: /* @__PURE__ */ jsxs("article", { className: (particular ? "show-card show-particular " : "show-card ") + "card-neon card-hover flex flex-col gap-5 p-5 sm:p-6 md:flex-row md:items-center md:gap-7", children: [
       /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-4 md:block", children: [
         /* @__PURE__ */ jsxs("div", { className: "flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl bg-linear-to-br from-neon-blue/20 to-neon-purple/20 shadow-[inset_0_0_0_1px_rgba(61,227,255,0.35),0_0_30px_-10px_rgba(0,166,255,0.6)]", children: [
           /* @__PURE__ */ jsx("span", { className: "text-[11px] font-semibold uppercase tracking-[0.3em] text-neon-cyan", children: MESES_CURTOS[date.getMonth()] }),
@@ -4757,10 +4762,10 @@
         ] }),
         /* @__PURE__ */ jsx("h3", { className: "mt-2 font-display text-3xl uppercase leading-none tracking-wide text-white sm:text-4xl", children: show.evento }),
         /* @__PURE__ */ jsxs("p", { className: "mt-2 flex items-start gap-2 text-sm text-muted", children: [
-          /* @__PURE__ */ jsx(MapPin, { className: "mt-0.5 h-4 w-4 shrink-0 text-neon-cyan", "aria-hidden": "true" }),
+          particular ? jsx(CalendarClock, { className: "mt-0.5 h-4 w-4 shrink-0 text-soft", "aria-hidden": "true" }) : /* @__PURE__ */ jsx(MapPin, { className: "mt-0.5 h-4 w-4 shrink-0 text-neon-cyan", "aria-hidden": "true" }),
           /* @__PURE__ */ jsxs("span", { children: [
-            /* @__PURE__ */ jsx("span", { className: "text-white/90", children: [show.local,show.cidade].filter(Boolean).join(" — ") || "Local a confirmar" }),
-            !show.horario && " · Horário a confirmar"
+            /* @__PURE__ */ jsx("span", { className: "text-white/90", children: textoLocal }),
+            !show.horario && !particular && " · Horário a confirmar"
           ] })
         ] }),
         show.observacao && /* @__PURE__ */ jsx("p", { className: "chip mt-3", children: show.observacao })

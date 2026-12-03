@@ -4871,3 +4871,7 @@
  .hero-description { align-self:start; }
  .hero-photo { align-self:center; margin-top:0; }
 }
+/* Compromisso particular na lista de shows: mesmo card, mais apagado. */
+.show-particular { opacity:.72; }
+.show-particular h3 { color:rgba(255,255,255,.75); }
+.show-particular .bg-linear-to-br { filter:grayscale(1); }
