@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {convert, busyDates} = require('./sync-agenda.cjs');
+const {convert, busyDates, privateEvents, mergePrivate} = require('./sync-agenda.cjs');
 const now = new Date('2026-09-24T12:00:00Z');
 const calendar = events => 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\n' + events + '\r\nEND:VCALENDAR';
 const event = (uid, fields) => `BEGIN:VEVENT\r\nUID:${uid}\r\n${fields}\r\nEND:VEVENT`;
@@ -47,4 +47,18 @@ test('datas ocupadas: só datas, inclui privados e [nao-site], ignora cancelados
     event('old','DTSTART;VALUE=DATE:20260901\r\nSUMMARY:Passado')
   ].join('\r\n'));
   assert.deepEqual(busyDates(source,now),['2026-10-03','2026-10-04','2026-10-09','2026-10-12','2026-10-13']);
+});
+test('bloqueios viram "Particular" sem título nem local, e somem no dia que já tem show', () => {
+  const source=calendar([
+    event('casamento','DTSTART;VALUE=DATE:20261003\r\nDTEND;VALUE=DATE:20261005\r\nSUMMARY:CASAMENTO (LUCAS)\r\nLOCATION:Igreja X'),
+    event('noite','DTSTART:20261011T010000Z\r\nDTEND:20261011T040000Z\r\nSUMMARY:TEATRO'),
+    event('cancel','DTSTART;VALUE=DATE:20261014\r\nSUMMARY:Cancelado\r\nSTATUS:CANCELLED'),
+    event('old','DTSTART;VALUE=DATE:20260901\r\nSUMMARY:Passado')
+  ].join('\r\n'));
+  const privates=privateEvents(source,now);
+  assert.deepEqual(privates.map(p=>[p.data,p.dataFim]),[['2026-10-03','2026-10-04'],['2026-10-10','']]);
+  assert.ok(privates.every(p=>p.evento==='Particular' && p.particular && !p.local && !p.horario && !p.linkMapa));
+  assert.ok(!JSON.stringify(privates).match(/CASAMENTO|LUCAS|Igreja|TEATRO/));
+  const shows=[{id:'s',data:'2026-10-10',horario:'21:00',evento:'Show'}];
+  assert.deepEqual(mergePrivate(shows,[...privates,...privates]).map(e=>e.evento),['Particular','Show']);
 });
